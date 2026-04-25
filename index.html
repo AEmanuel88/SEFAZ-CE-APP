@@ -1,0 +1,918 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Controle de Estudos | SEFAZ-CE PRO</title>
+    
+    <script src="https://cdn.tailwindcss.com"></script>
+    <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700&display=swap" rel="stylesheet">
+
+    <script>
+        tailwind.config = {
+            darkMode: 'class',
+            theme: {
+                extend: {
+                    fontFamily: { sans: ['Inter', 'sans-serif'] },
+                    colors: {
+                        stone: { 50: '#fafaf9', 100: '#f5f5f4', 200: '#e7e5e4', 300: '#d6d3d1', 400: '#a8a29e', 500: '#78716c', 600: '#57534e', 700: '#44403c', 800: '#292524', 900: '#1c1917', 950: '#0c0a09' },
+                        fiscal: { light: '#e0e7ff', DEFAULT: '#0ea5e9', dark: '#0284c7', accent: '#059669' }
+                    }
+                }
+            }
+        }
+    </script>
+
+    <style>
+        .chart-container { position: relative; width: 100%; max-width: 600px; margin: 0 auto; height: 300px; max-height: 400px; }
+        .radar-container { position: relative; width: 100%; max-width: 500px; margin: 0 auto; height: 350px; }
+        .trend-container { position: relative; width: 100%; height: 250px; }
+        @media (min-width: 768px) { .chart-container { height: 350px; } .radar-container { height: 400px; } }
+
+        .custom-scroll::-webkit-scrollbar { width: 6px; height: 6px; }
+        .custom-scroll::-webkit-scrollbar-track { background: transparent; }
+        .custom-scroll::-webkit-scrollbar-thumb { background: #d1d5db; border-radius: 4px; }
+        .custom-scroll::-webkit-scrollbar-thumb:hover { background: #9ca3af; }
+        .dark .custom-scroll::-webkit-scrollbar-thumb { background: #57534e; }
+
+        .custom-checkbox:checked + div { text-decoration: line-through; color: #a8a29e; }
+        select.colored-select { -webkit-appearance: none; -moz-appearance: none; appearance: none; color: #1c1917; font-weight: 600; }
+        select.colored-select option { background-color: white; color: black; font-weight: normal; }
+        .control-table th, .control-table td { padding: 0.5rem; text-align: center; vertical-align: middle; }
+        
+        .row-done select, .row-done input[type="text"] {
+            text-decoration: line-through !important; font-style: italic !important; color: #16a34a !important; opacity: 0.8;
+        }
+        .row-done select { background-color: #f5f5f4 !important; border-color: #e7e5e4 !important; }
+        .dark .row-done select { background-color: #292524 !important; border-color: #44403c !important; color: #4ade80 !important; }
+
+        .mat-done { text-decoration: line-through; font-style: italic; color: #16a34a !important; }
+        .dark .mat-done { color: #4ade80 !important; }
+
+        .toggle-checkbox:checked { right: 0; border-color: #0ea5e9; }
+        .toggle-checkbox:checked + .toggle-label { background-color: #0ea5e9; }
+        
+        .topic-perf-input { width: 40px; text-align: center; padding: 2px; -moz-appearance: textfield; }
+        .topic-perf-input::-webkit-outer-spin-button, .topic-perf-input::-webkit-inner-spin-button { -webkit-appearance: none; margin: 0; }
+    </style>
+</head>
+<body class="bg-stone-50 dark:bg-stone-950 text-stone-800 dark:text-stone-200 font-sans h-screen flex overflow-hidden transition-colors duration-300">
+
+    <div class="md:hidden fixed w-full bg-white dark:bg-stone-900 z-50 border-b border-stone-200 dark:border-stone-800 flex justify-between items-center p-4 transition-colors">
+        <div class="flex items-center gap-2">
+            <h1 class="font-bold text-fiscal-dark dark:text-fiscal-light text-sm">SEFAZ-CE <span class="text-stone-500 font-normal">PRO</span></h1>
+        </div>
+        <div class="flex items-center gap-4">
+            <div class="text-orange-500 font-bold text-sm" id="mobile-streak-counter"><i class="fas fa-fire"></i> 0</div>
+            <button onclick="app.toggleDarkMode()" class="text-stone-600 dark:text-stone-300 focus:outline-none"><i class="fas fa-moon dark:fa-sun text-xl"></i></button>
+            <button id="mobile-menu-btn" class="text-stone-600 dark:text-stone-300 focus:outline-none"><i class="fas fa-bars text-xl"></i></button>
+        </div>
+    </div>
+
+    <aside id="sidebar" class="bg-white dark:bg-stone-900 border-r border-stone-200 dark:border-stone-800 w-64 flex-shrink-0 hidden md:flex flex-col h-full transition-all duration-300 absolute md:relative z-40 transform -translate-x-full md:translate-x-0 pt-16 md:pt-0">
+        <div class="p-6 border-b border-stone-100 dark:border-stone-800 bg-stone-50 dark:bg-stone-900 flex justify-between items-center">
+            <div>
+                <h1 class="text-lg font-bold text-fiscal dark:text-fiscal-light tracking-tight leading-none">Controle SEFAZ-CE</h1>
+                <p class="text-[10px] text-stone-500 mt-1 uppercase tracking-wider font-bold">Gestão Fazendária A01</p>
+            </div>
+            <button onclick="app.toggleDarkMode()" class="text-stone-400 hover:text-fiscal transition-colors" title="Alternar Tema Escuro">
+                <i id="theme-icon" class="fas fa-moon text-lg"></i>
+            </button>
+        </div>
+        
+        <div class="px-6 py-3 border-b border-stone-100 dark:border-stone-800 flex justify-between items-center bg-orange-50 dark:bg-orange-900/10">
+            <div class="text-xs font-bold text-stone-600 dark:text-stone-400 uppercase">Ofensiva Atual</div>
+            <div class="text-lg font-black text-orange-500 flex items-center gap-1" title="Dias seguidos de estudo">
+                <i class="fas fa-fire"></i> <span id="sidebar-streak-counter">0</span>
+            </div>
+        </div>
+
+        <nav class="flex-1 overflow-y-auto custom-scroll py-4">
+            <ul class="space-y-1 px-3" id="nav-list"></ul>
+        </nav>
+
+        <div class="p-4 border-t border-stone-200 dark:border-stone-800 bg-stone-50 dark:bg-stone-900">
+            <div class="flex justify-between items-end mb-2">
+                <span class="text-xs font-semibold text-stone-500 uppercase">Progresso do Edital</span>
+                <span id="global-progress-text" class="text-sm font-bold text-fiscal dark:text-fiscal-light">0%</span>
+            </div>
+            <div class="w-full bg-stone-200 dark:bg-stone-700 rounded-full h-2.5 mb-4">
+                <div id="global-progress-bar" class="bg-fiscal-accent h-2.5 rounded-full transition-all duration-500" style="width: 0%"></div>
+            </div>
+            
+            <div class="grid grid-cols-2 gap-2 mb-2">
+                <button onclick="app.exportBackup()" class="w-full text-[10px] bg-stone-200 dark:bg-stone-800 hover:bg-stone-300 dark:hover:bg-stone-700 text-stone-600 dark:text-stone-300 py-1.5 rounded transition-colors shadow-sm" title="Baixar dados">
+                    <i class="fas fa-download mr-1"></i> Exportar
+                </button>
+                <label class="w-full text-[10px] bg-stone-200 dark:bg-stone-800 hover:bg-stone-300 dark:hover:bg-stone-700 text-stone-600 dark:text-stone-300 py-1.5 rounded transition-colors text-center cursor-pointer shadow-sm" title="Restaurar dados">
+                    <i class="fas fa-upload mr-1"></i> Importar
+                    <input type="file" id="import-file" class="hidden" accept=".json" onchange="app.importBackup(event)">
+                </label>
+            </div>
+            
+            <button onclick="app.resetProgress()" class="w-full text-[10px] text-stone-400 hover:text-red-500 transition-colors mt-2">
+                <i class="fas fa-trash-alt mr-1"></i> Limpar Dados
+            </button>
+        </div>
+
+        <div class="p-3 text-[9px] text-stone-400 text-center border-t border-stone-200 dark:border-stone-800">
+            Elaborada por Anderson Cantanhêde.<br>Proibida a divulgação sem os devidos créditos.
+        </div>
+    </aside>
+
+    <main class="flex-1 overflow-y-auto custom-scroll relative pt-16 md:pt-0 bg-stone-50 dark:bg-stone-950" id="main-content">
+        <div class="max-w-7xl mx-auto p-4 md:p-8 min-h-full">
+            <div id="app-view" class="space-y-6"></div>
+        </div>
+    </main>
+
+    <div id="sidebar-overlay" class="fixed inset-0 bg-black bg-opacity-50 z-30 hidden md:hidden glass"></div>
+
+    <script>
+        function getLocalDateString(addDays = 0) {
+            const d = new Date();
+            d.setDate(d.getDate() + addDays);
+            d.setMinutes(d.getMinutes() - d.getTimezoneOffset());
+            return d.toISOString().split('T')[0];
+        }
+
+        const chartColors = { d1: '#bfdbfe', d2: '#ddd6fe', d3: '#a5f3fc', d4: '#a7f3d0', d5: '#fde68a', d6: '#fecaca', d7: '#ccfbf1', d8: '#fed7aa', d9: '#c7d2fe', d10: '#fbcfe8', d11: '#d9f99d', d12: '#e9d5ff', d13: '#bbf7d0', none: '#ffffff' };
+        
+        const weightData = [
+            { id: 'd1', name: "Língua Portuguesa", q: 10, peso: 1.0, pontos: 10.0, ind: 4.17, colorClass: "bg-blue-100/60 dark:bg-blue-900/20" },
+            { id: 'd2', name: "Mat. Fin / Est / RL", q: 12, peso: 1.0, pontos: 12.0, ind: 5.00, colorClass: "bg-blue-100/60 dark:bg-blue-900/20" },
+            { id: 'd3', name: "Adm Pub e Governança", q: 10, peso: 1.0, pontos: 10.0, ind: 4.17, colorClass: "bg-blue-100/60 dark:bg-blue-900/20" },
+            { id: 'd4', name: "Economia", q: 10, peso: 1.0, pontos: 10.0, ind: 4.17, colorClass: "bg-blue-100/60 dark:bg-blue-900/20" },
+            { id: 'd5', name: "Dir. Const/Adm/Civ/Pen", q: 12, peso: 1.0, pontos: 12.0, ind: 5.00, colorClass: "bg-blue-100/60 dark:bg-blue-900/20" },
+            { id: 'd6', name: "Direito Financeiro", q: 8, peso: 1.0, pontos: 8.0, ind: 3.33, colorClass: "bg-blue-100/60 dark:bg-blue-900/20" },
+            { id: 'd7', name: "Contab. Geral e Pública", q: 10, peso: 1.0, pontos: 10.0, ind: 4.17, colorClass: "bg-blue-100/60 dark:bg-blue-900/20" },
+            { id: 'd8', name: "Auditoria", q: 8, peso: 1.0, pontos: 8.0, ind: 3.33, colorClass: "bg-blue-100/60 dark:bg-blue-900/20" },
+            { id: 'd9', name: "Direito Tributário", q: 20, peso: 2.0, pontos: 40.0, ind: 16.67, colorClass: "bg-green-100/60 dark:bg-green-900/20" },
+            { id: 'd10', name: "Legislação Tributária CE", q: 20, peso: 2.0, pontos: 40.0, ind: 16.67, colorClass: "bg-green-100/60 dark:bg-green-900/20" },
+            { id: 'd11', name: "Contab. Avançada e Custos", q: 20, peso: 2.0, pontos: 40.0, ind: 16.67, colorClass: "bg-green-100/60 dark:bg-green-900/20" },
+            { id: 'd12', name: "Fluência de Dados", q: 10, peso: 2.0, pontos: 20.0, ind: 8.33, colorClass: "bg-green-100/60 dark:bg-green-900/20" },
+            { id: 'd13', name: "Finanças Públicas", q: 10, peso: 2.0, pontos: 20.0, ind: 8.33, colorClass: "bg-green-100/60 dark:bg-green-900/20" }
+        ];
+
+        const syllabusData = {
+            overview: { id: 'overview', title: 'Painel de Estratégia', icon: 'fa-chart-pie', isSpecial: true },
+            study_cycle: { id: 'study_cycle', title: 'Ciclo de Estudos', icon: 'fa-stopwatch', isSpecial: true },
+            controle_ciclo: { id: 'controle_ciclo', title: 'Controle de Ciclo', icon: 'fa-tasks', isSpecial: true },
+            performance: { id: 'performance', title: 'Desempenho & Evolução', icon: 'fa-bullseye', isSpecial: true },
+            
+            d1: { 
+                id: 'd1', code: 'D1', title: 'Língua Portuguesa', icon: 'fa-language', 
+                summary: ["Compreensão de textos e Intertextualidade", "Ortografia, acentuação e crase", "Morfossintaxe, formação e pronomes", "Concordância, regência e tempos verbais", "Redação e reescrita de frases"], 
+                full: [
+                    "1. Redação Oficial, Ortografia e acentuação.", 
+                    "2. Emprego do sinal indicativo de crase.", 
+                    "3. Compreensão e interpretação de textos; relação histórica, denotação e conotação.", 
+                    "4. Discurso direto, indireto e indireto livre; Intertextualidade.", 
+                    "5. Figuras de linguagem. Morfossintaxe e processos de formação de palavras.", 
+                    "6. Sinonímia e antonímia. Pontuação. Pronomes.", 
+                    "7. Concordância nominal e verbal; Flexão nominal e verbal.", 
+                    "8. Vozes do verbo; Correlação de tempos e modos verbais.", 
+                    "9. Regência nominal e verbal.", 
+                    "10. Coordenação e subordinação; Conectivos.",
+                    "11. Redação: confronto, organização, equivalência e transformação de estruturas."
+                ] 
+            },
+            d2: { 
+                id: 'd2', code: 'D2', title: 'Mat. Fin / Est / RL', icon: 'fa-chart-pie', 
+                summary: ["Estatística Descritiva e Probabilidades", "Inferência Estatística e Amostragem", "Juros, Descontos e Amortizações", "Raciocínio Lógico (Estruturas e Deduções)"], 
+                full: [
+                    "--- Matemática Financeira ---", 
+                    "1. Juros simples e compostos (taxas e capitais equivalentes).", 
+                    "2. Descontos: simples, composto, racional e comercial.", 
+                    "3. Amortizações: Sistema francês, SAC e Sistema misto.", 
+                    "4. Fluxo de caixa: valor atual, taxa interna de retorno.", 
+                    "--- Estatística ---", 
+                    "5. Estatística Descritiva: medidas de posição e variabilidade.", 
+                    "6. Análise Combinatória: combinações, arranjos e permutações.", 
+                    "7. Probabilidades: espaço amostral e distribuições discretas e contínuas.", 
+                    "8. Inferência estatística: amostragem, intervalos de confiança e testes de hipóteses.", 
+                    "9. Correlação e regressão linear simples.", 
+                    "--- Raciocínio Lógico ---",
+                    "10. Estrutura lógica de relações; dedução de novas informações.",
+                    "11. Compreensão de lógicas: verbal, matemática, sequencial, espacial e temporal."
+                ] 
+            },
+            d3: { 
+                id: 'd3', code: 'D3', title: 'Adm Pub e Governança', icon: 'fa-users-cog', 
+                summary: ["Reformas e Gestão de Logística", "Ouvidorias e Novas Formas de Gestão", "Governança Pública e Integridade (CE)", "Responsabilidade, Ética e Assédio (CE)"], 
+                full: [
+                    "1. Reformas Administrativas e Gestão de suprimentos na adm pública.", 
+                    "2. Processos participativos: orçamento, ouvidorias, governança.", 
+                    "3. Novas formas de gestão: contratualização de resultados e controles.", 
+                    "4. Responsabilização e Prestação de Contas (Accountability).", 
+                    "5. Lei de Acesso à Informação. Competências da Secretaria de Administração.", 
+                    "6. Governança Pública Organizacional e Stakeholders (teoria da agência).", 
+                    "7. Instâncias de Governança e Modelo de Gestão do Poder Executivo do CE.", 
+                    "8. Integridade e Programa de Integridade do Executivo do CE.", 
+                    "9. Gestão de Riscos e Política de Gestão de Riscos do Executivo do CE.", 
+                    "10. Responsabilidade do agente público: deveres, proibições e Código de Ética do CE.",
+                    "11. Assédio e violência no trabalho: prevenção e combate no Executivo do CE."
+                ] 
+            },
+            d4: { 
+                id: 'd4', code: 'D4', title: 'Economia', icon: 'fa-globe', 
+                summary: ["Microeconomia (Oferta e Demanda)", "Economia da Tributação (Ramsey, Laffer)", "Macroeconomia (PIB, Inflação)", "Economia do Setor Público"], 
+                full: [
+                    "--- Microeconomia ---", 
+                    "1. Equilíbrio de mercado, Fatores de oferta/procura, Elasticidades.", 
+                    "2. Equilíbrio da firma nas estruturas de mercado.", 
+                    "--- Economia da Tributação ---", 
+                    "3. Formas de tributação e Classificação dos impostos.", 
+                    "4. Tributação e eficiência: Pareto, peso morto, regra de Ramsey e Laffer.", 
+                    "5. Tributação e equidade: eficiência x equidade.", 
+                    "6. Efeitos distributivos: incidência econômica e em estruturas de mercado.", 
+                    "--- Macroeconomia ---", 
+                    "7. Fluxo Circular, Agregados macroeconômicos e Determinação do produto.", 
+                    "8. Curvas IS/LM. Política monetária e taxa de juros.", 
+                    "9. PIB real x nominal. Deflator. Inflação.", 
+                    "10. Contas nacionais do Brasil e Balanço de Pagamentos.",
+                    "11. Setor público: Políticas fiscal, monetária e cambial. Distribuição de renda."
+                ] 
+            },
+            d5: { 
+                id: 'd5', code: 'D5', title: 'Dir. Const/Adm/Civ/Pen', icon: 'fa-balance-scale', 
+                summary: ["Constitucional: Poderes e Controle", "Administrativo: Atos, Contratos, Licitações", "Civil: LINDB, Obrigações e Contratos", "Penal: Crimes Adm Pública e Tributários"], 
+                full: [
+                    "--- Direito Constitucional ---", 
+                    "1. Aplicabilidade, Direitos fundamentais, Organização do Estado e Adm Pública.", 
+                    "2. Poderes Executivo, Legislativo e Judiciário. Funções essenciais.", 
+                    "3. Controle de constitucionalidade.", 
+                    "4. Ordem econômica e financeira. Const. Estadual.", 
+                    "--- Direito Administrativo ---", 
+                    "5. Atos administrativos, Agentes públicos e Poderes.", 
+                    "6. Regime jurídico, Responsabilidade civil do Estado, Serviços Públicos e PPP.", 
+                    "7. Organização Administrativa, Controle, Improbidade e Anticorrupção.", 
+                    "8. Lei de Licitações (14.133), Bens Públicos, LAI e LGPD.", 
+                    "--- Direito Civil ---", 
+                    "9. LINDB, Pessoas, Bens, Fato/Negócio Jurídico, Prescrição e Decadência.", 
+                    "10. Obrigações, Contratos, Responsabilidade civil objetiva/subjetiva, Direitos reais e Sucessões.", 
+                    "--- Direito Penal ---", 
+                    "11. Crimes contra a Fé Pública e contra a Administração Pública.", 
+                    "12. Crimes em licitações, ordem tributária (8.137), lavagem de dinheiro, interceptação, abuso de autoridade."
+                ] 
+            },
+            d6: { 
+                id: 'd6', code: 'D6', title: 'Direito Financeiro', icon: 'fa-piggy-bank', 
+                summary: ["Orçamento na CF/88 (PPA, LDO, LOA)", "Princípios e Emendas", "Lei de Responsabilidade Fiscal (LRF)", "Lei 4.320/64 e Fundos"], 
+                full: [
+                    "1. Orçamento na Constituição de 1988: PPA, LDO, LOA.", 
+                    "2. Princípios Orçamentários. Processo de aprovação da proposta.", 
+                    "3. Emendas parlamentares ao Orçamento.", 
+                    "4. Créditos Adicionais.", 
+                    "5. LDO: metas fiscais, riscos fiscais, limitação de empenho.", 
+                    "6. Lei de Responsabilidade Fiscal (LC 101/2000) - Capítulos II a VIII.", 
+                    "7. Lei nº 4.320/1964: restos a pagar, despesas de exercícios anteriores.", 
+                    "8. Fundos Especiais. Desvinculação de Receitas (DREM)."
+                ] 
+            },
+            d7: { 
+                id: 'd7', code: 'D7', title: 'Contab. Geral e Pública', icon: 'fa-file-invoice', 
+                summary: ["Estrutura e CPCs (Geral)", "Ativos, Passivos e DFs (Geral)", "Lei 4.320 e MCASP (Pública)", "NBC TSP e Dec. 10.540 (Pública)"], 
+                full: [
+                    "--- Contabilidade Geral ---", 
+                    "1. Objetivos, características e Pronunciamentos CPC.", 
+                    "2. Itens patrimoniais: ativo, passivo e PL; Receitas e despesas.", 
+                    "3. Estoques: valoração, CMV, PEPS, Média ponderada.", 
+                    "4. Ativo imobilizado e Intangível: reconhecimento, depreciação e amortização.", 
+                    "5. Redução ao valor recuperável (impairment).", 
+                    "6. Provisões, passivos e ativos contingentes.", 
+                    "7. Demonstrações contábeis: BP, DRE, DRA, DMPL.", 
+                    "--- Contabilidade Pública ---", 
+                    "8. Lei nº 4.320/1964 e alterações.", 
+                    "9. MCASP: Procedimentos Orçamentários e Patrimoniais; DCASP e PCASP.", 
+                    "10. NBC TSP: Estrutura Conceitual e normas aplicáveis. Decreto 10.540/2020."
+                ] 
+            },
+            d8: { 
+                id: 'd8', code: 'D8', title: 'Auditoria', icon: 'fa-search-dollar', 
+                summary: ["Auditoria Interna x Externa", "Planejamento, Riscos e Amostragem", "Testes, Estoques e Evidências", "Normas (NBC TAs)"], 
+                full: [
+                    "1. Distinção entre auditoria interna, externa e perícia.", 
+                    "2. Planejamento da auditoria. Fraude, erro e relevância.", 
+                    "3. Riscos de auditoria e Amostragem.", 
+                    "4. Procedimentos de auditoria, Confirmações e Testes de observância.", 
+                    "5. Avaliação do controle interno e Testes substantivos.", 
+                    "6. Estimativas contábeis e Auditoria de estoques.", 
+                    "7. Papéis de trabalho, Evidência e Pareceres de auditoria.", 
+                    "8. Normas de Auditoria Independente (NBC TA 230 a 700)."
+                ] 
+            },
+            d9: { 
+                id: 'd9', code: 'D9', title: 'Direito Tributário', icon: 'fa-balance-scale-left', 
+                summary: ["Sistema Tributário na CF/88", "CTN: Obrigação e Responsabilidade", "Crédito Tributário e Administração", "Reforma Tributária e Legislação Nacional"], 
+                full: [
+                    "--- Sistema e CTN ---", 
+                    "1. STN na CF/88: Princípios, Limitações, Repartição de receitas.", 
+                    "2. Competência Tributária no CTN; Impostos, Taxas e Contribuições.", 
+                    "3. Legislação Tributária, Vigência e Aplicação.", 
+                    "4. Obrigação Tributária (Fato gerador, Sujeitos, Domicílio).", 
+                    "5. Responsabilidade Tributária.", 
+                    "6. Crédito Tributário: Lançamento, Suspensão, Extinção, Exclusão.", 
+                    "7. Garantias, Privilégios e Administração Tributária.", 
+                    "--- Legislação Nacional e Reforma ---", 
+                    "8. Leis Complementares: 24/75, 87/96 (Kandir), 105/01, 116/03 (ISS), 123/06 (Simples), 160/17, 192/22.", 
+                    "9. Reforma Tributária (EC 132/2023).", 
+                    "10. IBS e CBS (LC 214 e LC 227)."
+                ] 
+            },
+            d10: { 
+                id: 'd10', code: 'D10', title: 'Legislação Tributária CE', icon: 'fa-map-marked', 
+                summary: ["Lei do ICMS (CE)", "Regulamento do ICMS (CE)", "ITCD e IPVA (CE)", "FECOP (CE)"], 
+                full: [
+                    "1. Lei nº 18.665/2023: dispõe sobre o ICMS do Estado do Ceará.", 
+                    "2. Decreto nº 33.327/2019: regulamenta o ICMS do Ceará.", 
+                    "3. Lei nº 15.812/2015: dispõe sobre o ITCD.", 
+                    "4. Lei nº 12.023/1992: dispõe sobre o IPVA.", 
+                    "5. LC nº 37/2003: institui o FECOP."
+                ] 
+            },
+            d11: { 
+                id: 'd11', code: 'D11', title: 'Contab. Avançada/Custos', icon: 'fa-chart-line', 
+                summary: ["Avançada: Valor Justo, Instrumentos", "Avançada: Participações, Arrendamento", "Custos: Sistemas e Departamentalização", "Custos: Padrão, Custo/Volume/Lucro"], 
+                full: [
+                    "--- Contabilidade Avançada ---", 
+                    "1. Políticas Contábeis e Mensuração a Valor Justo.", 
+                    "2. Ajuste a valor presente e Instrumentos financeiros.", 
+                    "3. Propriedade para Investimento e Operações de arrendamento.", 
+                    "4. Participações Societárias (coligadas/controladas), goodwill, mais valia.", 
+                    "5. Subvenção e assistência governamentais; Conversão de demonstrações cambiais.", 
+                    "6. Demonstrações: BP, DRE, DRA, DMPL, DFC, DVA.", 
+                    "--- Contabilidade de Custos ---", 
+                    "7. Classificação de custos e Métodos de custeio (absorção, variável, ABC).", 
+                    "8. Departamentalização.", 
+                    "9. Produção por ordem, contínua e conjunta (coprodutos/subprodutos).", 
+                    "10. Custo padrão.", 
+                    "11. Margem de contribuição, Custo-volume-lucro, Pontos de equilíbrio."
+                ] 
+            },
+            d12: { 
+                id: 'd12', code: 'D12', title: 'Fluência de Dados', icon: 'fa-database', 
+                summary: ["Ciência e Arquitetura de Dados", "Banco de Dados e SQL", "Machine Learning e Análise", "Governança, IA e Segurança"], 
+                full: [
+                    "1. Ciência de Dados, Tipos de dados, Ciclo de vida e CRISP.", 
+                    "2. Big Data, Data Warehouse, Data Lake, Engenharia e Pré-processamento.", 
+                    "3. Banco de dados relacionais e NoSQL. Linguagem SQL e DQL.", 
+                    "4. Análise de dados, Data Mining e Projeções.", 
+                    "5. Machine Learning, Deep Learning, IA e Processamento de Linguagem Natural.", 
+                    "6. Governança de Dados.", 
+                    "7. Governança e Ética na IA (alucinação, viés, transparência).", 
+                    "8. Segurança da Informação, LGPD, Marco Civil e Sigilo Fiscal."
+                ] 
+            },
+            d13: { 
+                id: 'd13', code: 'D13', title: 'Finanças Públicas', icon: 'fa-hand-holding-usd', 
+                summary: ["Objetivos e Visão clássica", "Falhas de Mercado e Política Fiscal", "Financiamento e Tributação", "Déficit e Resultado Fiscal"], 
+                full: [
+                    "1. Objetivos, metas e definição de Finanças Públicas.", 
+                    "2. Visão clássica das funções do Estado; Evolução do Governo.", 
+                    "3. Falhas de mercado, bens públicos e externalidades.", 
+                    "4. Objetivos da política fiscal (alocativas, distributivas e estabilização).", 
+                    "5. Financiamento dos gastos públicos, tributação e equidade.", 
+                    "6. Conceito e financiamento do déficit público.", 
+                    "7. Resultado Fiscal do Governo (NFSP: Primário e Nominal)."
+                ] 
+            }
+        };
+
+        // Geração Dinâmica da Ordem de Navegação
+        const navOrder = ['overview', 'study_cycle', 'controle_ciclo', 'performance', ...weightData.map(w => w.id)];
+
+        const app = {
+            activeTab: 'overview',
+            isDetailedView: false,
+            darkMode: localStorage.getItem('sefazCeDarkMode') === 'true',
+            
+            progress: JSON.parse(localStorage.getItem('sefazCeProgress')) || {},
+            srsData: JSON.parse(localStorage.getItem('sefazCeSrsData')) || {}, 
+            performance: JSON.parse(localStorage.getItem('sefazCePerformance')) || {}, 
+            topicPerformance: JSON.parse(localStorage.getItem('sefazCeTopicPerf')) || {}, // Nova Granularidade
+            perfHistory: JSON.parse(localStorage.getItem('sefazCePerfHistory')) || [],
+            studyActivity: JSON.parse(localStorage.getItem('sefazCeStudyActivity')) || {}, 
+            
+            savedHours: parseInt(localStorage.getItem('sefazCeHours')) || 30,
+            controleCiclo: JSON.parse(localStorage.getItem('sefazCeControleCiclo')) || {},
+            materiais: JSON.parse(localStorage.getItem('sefazCeMateriais')) || {},
+            useDynamicCycle: localStorage.getItem('sefazCeDynamicCycle') === 'true',
+
+            pomodoro: {
+                timeLeft: 50 * 60, 
+                isRunning: false, 
+                interval: null, 
+                mode: 'study', 
+                targetTime: null,
+                activeDisc: 'none',
+
+                formatTime() { 
+                    const m = Math.floor(this.timeLeft / 60).toString().padStart(2, '0'); 
+                    const s = (this.timeLeft % 60).toString().padStart(2, '0'); 
+                    return `${m}:${s}`; 
+                },
+                
+                toggle() { 
+                    if (this.isRunning) this.pause(); else this.start(); 
+                },
+                
+                start() {
+                    const selectDisc = document.getElementById('pomodoro-disc-select');
+                    if (selectDisc) this.activeDisc = selectDisc.value;
+
+                    this.isRunning = true; 
+                    document.getElementById('pomodoro-toggle-btn').innerHTML = '<i class="fas fa-pause"></i> Pausar';
+                    this.targetTime = Date.now() + (this.timeLeft * 1000);
+
+                    this.interval = setInterval(() => {
+                        const now = Date.now();
+                        this.timeLeft = Math.round((this.targetTime - now) / 1000);
+
+                        if (this.timeLeft <= 0) {
+                            this.timeLeft = 0;
+                            this.pause(); 
+                            this.playAlarm();
+                            if(this.mode === 'study') {
+                                app.autoCheckControle(this.activeDisc); // Passa a disciplina ativa
+                                alert("Sessão concluída! Foco registrado.");
+                            } else {
+                                alert("Pausa terminada! Volte aos estudos.");
+                            }
+                        }
+                        const display = document.getElementById('pomodoro-display'); 
+                        if (display) display.innerText = this.formatTime();
+                    }, 1000);
+                },
+                
+                pause() { 
+                    this.isRunning = false; 
+                    clearInterval(this.interval); 
+                    const btn = document.getElementById('pomodoro-toggle-btn'); 
+                    if(btn) btn.innerHTML = '<i class="fas fa-play"></i> Continuar'; 
+                },
+                
+                reset() { 
+                    this.pause(); 
+                    this.timeLeft = this.mode === 'study' ? 50 * 60 : 10 * 60; 
+                    const display = document.getElementById('pomodoro-display'); 
+                    if(display) display.innerText = this.formatTime(); 
+                    const btn = document.getElementById('pomodoro-toggle-btn'); 
+                    if(btn) btn.innerHTML = '<i class="fas fa-play"></i> Iniciar'; 
+                },
+                
+                setMode(newMode) { 
+                    this.mode = newMode; 
+                    this.reset(); 
+                },
+                
+                playAlarm() { 
+                    try { 
+                        const ctx = new (window.AudioContext || window.webkitAudioContext)(); 
+                        const osc = ctx.createOscillator(); 
+                        osc.type = 'sine'; 
+                        osc.frequency.setValueAtTime(800, ctx.currentTime); 
+                        osc.connect(ctx.destination); 
+                        osc.start(); 
+                        osc.stop(ctx.currentTime + 1); 
+                    } catch(e) {} 
+                }
+            },
+
+            init() {
+                navOrder.forEach(id => { if (id.startsWith('d') && !Array.isArray(this.materiais[id])) this.materiais[id] = []; });
+                if (this.darkMode) document.documentElement.classList.add('dark');
+                
+                this.renderNav(); this.renderView('overview');
+                this.updateGlobalProgress(); this.updateStreakUI(); this.setupMobileMenu();
+            },
+
+            getStreak() {
+                let streak = 0; let date = new Date(); date.setMinutes(date.getMinutes() - date.getTimezoneOffset());
+                let dateString = date.toISOString().split('T')[0];
+                if (this.studyActivity[dateString]) streak++; else { date.setDate(date.getDate() - 1); dateString = date.toISOString().split('T')[0]; if (!this.studyActivity[dateString]) return 0; streak++; }
+                while(true) { date.setDate(date.getDate() - 1); dateString = date.toISOString().split('T')[0]; if (this.studyActivity[dateString]) streak++; else break; }
+                return streak;
+            },
+            updateStreakUI() { const streak = this.getStreak(); const sb = document.getElementById('sidebar-streak-counter'); const mb = document.getElementById('mobile-streak-counter'); if (sb) sb.innerText = streak; if (mb) mb.innerHTML = `<i class="fas fa-fire"></i> ${streak}`; },
+
+            getPendingReviews() {
+                const today = getLocalDateString(); let pending = [];
+                for (let [id, data] of Object.entries(this.srsData)) {
+                    if (data.nextReview <= today) {
+                        const parts = id.split('-'); const discId = parts[0]; const type = parts[1]; const index = parts[2];
+                        const disc = syllabusData[discId];
+                        if (disc && disc[type] && disc[type][index]) {
+                            const topicStr = disc[type][index].replace(/^[0-9.]+\s*/, '').replace(/;$/, '').trim().substring(0, 45) + '...';
+                            pending.push({ id: id, disc: disc.title, topic: topicStr, interval: data.interval });
+                        }
+                    }
+                }
+                return pending;
+            },
+
+            answerReview(id, quality) {
+                let item = this.srsData[id];
+                if(quality === 'hard') { item.interval = 1; item.ease = Math.max(1.3, item.ease - 0.2); }
+                else if(quality === 'good') { item.interval = Math.max(2, Math.round(item.interval * 2.5)); }
+                else if(quality === 'easy') { item.interval = Math.max(4, Math.round(item.interval * item.ease)); item.ease += 0.15; }
+                item.nextReview = getLocalDateString(item.interval);
+                localStorage.setItem('sefazCeSrsData', JSON.stringify(this.srsData));
+                if(this.activeTab === 'overview') this.renderDashboard(document.getElementById('app-view'));
+            },
+
+            toggleDarkMode() {
+                this.darkMode = !this.darkMode; localStorage.setItem('sefazCeDarkMode', this.darkMode);
+                if (this.darkMode) { document.documentElement.classList.add('dark'); document.getElementById('theme-icon').classList.replace('fa-moon', 'fa-sun'); } 
+                else { document.documentElement.classList.remove('dark'); document.getElementById('theme-icon').classList.replace('fa-sun', 'fa-moon'); }
+                if(['performance', 'overview'].includes(this.activeTab)) this.renderView(this.activeTab);
+            },
+
+            exportBackup() {
+                const data = { progress: this.progress, srsData: this.srsData, performance: this.performance, topicPerformance: this.topicPerformance, perfHistory: this.perfHistory, studyActivity: this.studyActivity, hours: this.savedHours, controleCiclo: this.controleCiclo, materiais: this.materiais };
+                const blob = new Blob([JSON.stringify(data)], { type: 'application/json' });
+                const url = URL.createObjectURL(blob); const a = document.createElement('a'); a.href = url; a.download = 'backup_sefaz_ce_pro.json'; a.click();
+            },
+            importBackup(event) {
+                const file = event.target.files[0]; if (!file) return; const reader = new FileReader();
+                reader.onload = (e) => {
+                    try {
+                        const data = JSON.parse(e.target.result);
+                        if (data.progress) localStorage.setItem('sefazCeProgress', JSON.stringify(data.progress));
+                        if (data.srsData) localStorage.setItem('sefazCeSrsData', JSON.stringify(data.srsData));
+                        if (data.performance) localStorage.setItem('sefazCePerformance', JSON.stringify(data.performance));
+                        if (data.topicPerformance) localStorage.setItem('sefazCeTopicPerf', JSON.stringify(data.topicPerformance));
+                        if (data.perfHistory) localStorage.setItem('sefazCePerfHistory', JSON.stringify(data.perfHistory));
+                        if (data.studyActivity) localStorage.setItem('sefazCeStudyActivity', JSON.stringify(data.studyActivity));
+                        if (data.hours) localStorage.setItem('sefazCeHours', data.hours);
+                        if (data.controleCiclo) localStorage.setItem('sefazCeControleCiclo', JSON.stringify(data.controleCiclo));
+                        if (data.materiais) localStorage.setItem('sefazCeMateriais', JSON.stringify(data.materiais));
+                        alert('Backup restaurado com sucesso!'); location.reload();
+                    } catch(err) { alert('Erro ao ler o arquivo.'); }
+                }; reader.readAsText(file);
+            },
+
+            setupMobileMenu() {
+                const btn = document.getElementById('mobile-menu-btn'); const sidebar = document.getElementById('sidebar'); const overlay = document.getElementById('sidebar-overlay');
+                function toggleMenu() { sidebar.classList.toggle('-translate-x-full'); overlay.classList.toggle('hidden'); }
+                btn.addEventListener('click', toggleMenu); overlay.addEventListener('click', toggleMenu);
+            },
+
+            renderNav() {
+                const list = document.getElementById('nav-list'); list.innerHTML = '';
+                navOrder.forEach(id => {
+                    const item = syllabusData[id]; const isActive = this.activeTab === item.id;
+                    const activeClasses = isActive ? 'bg-fiscal-light dark:bg-fiscal-dark/40 text-fiscal dark:text-fiscal-light border-fiscal' : 'text-stone-600 dark:text-stone-400 hover:bg-stone-100 dark:hover:bg-stone-800 border-transparent';
+                    const iconClasses = isActive ? 'bg-white dark:bg-stone-800 text-fiscal dark:text-fiscal-light' : 'bg-stone-100 dark:bg-stone-800 text-stone-400 dark:text-stone-500 group-hover:bg-white dark:group-hover:bg-stone-700';
+                    if(id === 'd1') list.innerHTML += `<div class="mt-4 mb-2 px-3 text-[10px] font-bold text-stone-400 uppercase tracking-wider">Disciplinas do Edital</div>`;
+                    let li = document.createElement('li');
+                    li.innerHTML = `<button onclick="app.switchTab('${item.id}')" class="w-full text-left flex items-center p-3 rounded-lg border-l-4 transition-all duration-200 group ${activeClasses}"><div class="w-8 h-8 flex items-center justify-center rounded-md mr-3 shrink-0 ${iconClasses}"><i class="fas ${item.icon}"></i></div><div class="truncate"><span class="block text-sm font-semibold truncate">${item.title}</span>${item.code ? `<span class="text-[10px] text-stone-400 font-medium">${item.code}</span>` : ''}</div></button>`;
+                    list.appendChild(li);
+                });
+            },
+
+            switchTab(id) { this.activeTab = id; this.isDetailedView = false; this.renderNav(); this.renderView(id); if (window.innerWidth < 768) { document.getElementById('sidebar').classList.add('-translate-x-full'); document.getElementById('sidebar-overlay').classList.add('hidden'); } },
+
+            renderView(id) {
+                const container = document.getElementById('app-view'); container.innerHTML = ''; window.scrollTo(0,0);
+                if (id === 'overview') this.renderDashboard(container);
+                else if (id === 'study_cycle') this.renderStudyCycle(container);
+                else if (id === 'controle_ciclo') this.renderControleCiclo(container);
+                else if (id === 'performance') this.renderPerformance(container);
+                else this.renderDiscipline(container, syllabusData[id]);
+            },
+
+            renderDashboard(container) {
+                let accumulated = 0;
+                let tableRows = weightData.map(d => {
+                    accumulated += d.ind;
+                    return `<tr class="${d.colorClass} border-b border-stone-200 dark:border-stone-800 hover:brightness-95 transition-all cursor-pointer" onclick="app.switchTab('${d.id}')" title="Ir para ${d.name}"><td class="px-4 py-3 text-sm font-semibold underline decoration-stone-400 underline-offset-2 flex items-center"><span class="w-3 h-3 rounded-sm inline-block mr-2 border border-stone-300 dark:border-stone-600 shadow-sm" style="background-color: ${chartColors[d.id]}"></span>${d.name}</td><td class="px-4 py-3 text-sm text-center">${d.q}</td><td class="px-4 py-3 text-sm text-center">${d.peso.toFixed(1).replace('.', ',')}</td><td class="px-4 py-3 text-sm text-center font-bold">${d.pontos.toFixed(1).replace('.', ',')}</td><td class="px-4 py-3 text-sm text-center font-bold">${d.ind.toFixed(2).replace('.', ',')}%</td><td class="px-4 py-3 text-sm text-center font-semibold text-stone-500 dark:text-stone-400">${accumulated.toFixed(2).replace('.', ',')}%</td></tr>`;
+                }).join('');
+
+                const pendingReviews = this.getPendingReviews();
+                let srsHTML = pendingReviews.length === 0 ? `<div class="p-3 bg-green-50 dark:bg-green-900/20 text-green-700 dark:text-green-400 rounded-lg text-sm flex items-center"><i class="fas fa-check-circle mr-2"></i> Nenhuma revisão para hoje. Relaxe!</div>` : pendingReviews.map(rev => `<div class="p-3 bg-stone-50 dark:bg-stone-800 rounded-lg border-l-4 border-orange-400 mb-2"><div class="flex justify-between items-start"><div><span class="text-[10px] font-bold text-stone-500 uppercase">${rev.disc}</span><p class="text-sm font-semibold text-stone-800 dark:text-stone-200 mt-1">${rev.topic}</p></div></div><div class="mt-3 flex gap-2 border-t border-stone-200 dark:border-stone-700 pt-2"><button onclick="app.answerReview('${rev.id}', 'hard')" class="flex-1 text-[11px] font-bold bg-red-100 hover:bg-red-200 text-red-700 py-1.5 rounded transition">Errei</button><button onclick="app.answerReview('${rev.id}', 'good')" class="flex-1 text-[11px] font-bold bg-blue-100 hover:bg-blue-200 text-blue-700 py-1.5 rounded transition">Bom</button><button onclick="app.answerReview('${rev.id}', 'easy')" class="flex-1 text-[11px] font-bold bg-green-100 hover:bg-green-200 text-green-700 py-1.5 rounded transition">Fácil</button></div></div>`).join('');
+
+                container.innerHTML = `
+                    <div class="mb-8"><h2 class="text-3xl font-bold text-stone-800 dark:text-white mb-2">Painel de Estratégia</h2><p class="text-stone-500 dark:text-stone-400">Acompanhe seu progresso focado no edital da SEFAZ-CE - Gestão Fazendária.</p></div>
+                    <div class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-6 mb-8">
+                        <div class="bg-white dark:bg-stone-900 p-6 rounded-xl shadow-sm border border-stone-200 dark:border-stone-800 flex flex-col justify-center"><div class="flex items-center justify-between mb-4"><h3 class="text-sm font-semibold text-stone-500 dark:text-stone-400 uppercase">Disciplinas</h3><i class="fas fa-book-open text-fiscal-accent text-xl"></i></div><p class="text-3xl font-bold text-stone-800 dark:text-white">${weightData.length}</p></div>
+                        <div class="bg-white dark:bg-stone-900 p-6 rounded-xl shadow-sm border border-stone-200 dark:border-stone-800 flex flex-col justify-center"><div class="flex items-center justify-between mb-4"><h3 class="text-sm font-semibold text-stone-500 dark:text-stone-400 uppercase">Tópicos Concluídos</h3><i class="fas fa-check-circle text-fiscal text-xl"></i></div><p class="text-3xl font-bold text-stone-800 dark:text-white" id="dash-completed-count">0</p></div>
+                        <div class="bg-white dark:bg-stone-900 p-6 rounded-xl shadow-sm border border-stone-200 dark:border-stone-800 flex flex-col justify-center"><div class="flex items-center justify-between mb-4"><h3 class="text-sm font-semibold text-stone-500 dark:text-stone-400 uppercase">Total de Questões</h3><i class="fas fa-list-ol text-orange-500 text-xl"></i></div><p class="text-3xl font-bold text-stone-800 dark:text-white">160</p><p class="text-xs text-stone-400 mt-1">Totalizando 240,0 pontos</p></div>
+                    </div>
+                    <div class="bg-white dark:bg-stone-900 rounded-xl shadow-sm border border-stone-200 dark:border-stone-800 mb-8 overflow-hidden"><div class="p-6 border-b border-stone-200 dark:border-stone-800 bg-stone-50 dark:bg-stone-900"><h3 class="text-lg font-bold text-stone-800 dark:text-white">Distribuição de Pontos e Relevância</h3></div><div class="overflow-x-auto"><table class="w-full text-left border-collapse min-w-[600px]"><thead><tr class="bg-stone-800 dark:bg-stone-950 text-white uppercase text-xs tracking-wider"><th class="px-4 py-3 font-medium">Disciplina</th><th class="px-4 py-3 font-medium text-center">Questões</th><th class="px-4 py-3 font-medium text-center">Peso</th><th class="px-4 py-3 font-medium text-center">Pontos</th><th class="px-4 py-3 font-medium text-center">% Ind.</th><th class="px-4 py-3 font-medium text-center">% Acum.</th></tr></thead><tbody>${tableRows}</tbody></table></div></div>
+                    <div class="grid grid-cols-1 lg:grid-cols-2 gap-8"><div class="bg-white dark:bg-stone-900 p-6 rounded-xl shadow-sm border border-stone-200 dark:border-stone-800"><h3 class="text-lg font-bold text-stone-800 dark:text-white mb-6 border-b border-stone-100 dark:border-stone-800 pb-2 flex items-center"><i class="fas fa-history text-fiscal mr-2"></i> Revisões Ativas (SRS Avançado)</h3><div class="space-y-1 max-h-[300px] overflow-y-auto custom-scroll pr-2">${srsHTML}</div><p class="text-xs text-stone-400 mt-4 italic">Algoritmo inteligente de espaçamento: defina a dificuldade para otimizar a sua curva de esquecimento.</p></div><div class="bg-white dark:bg-stone-900 p-6 rounded-xl shadow-sm border border-stone-200 dark:border-stone-800"><h3 class="text-lg font-bold text-stone-800 dark:text-white mb-6 border-b border-stone-100 dark:border-stone-800 pb-2">Distribuição de Pontos</h3><div class="chart-container"><canvas id="syllabusChart"></canvas></div></div></div>
+                `;
+                this.initDashboardChart(); this.updateDashboardStats();
+            },
+
+            renderPerformance(container) {
+                let tableRows = weightData.map(d => {
+                    let perf = this.performance[d.id] || { total: 0, correct: 0 };
+                    let pct = perf.total > 0 ? ((perf.correct / perf.total) * 100).toFixed(1) : '0.0';
+                    let colorClass = pct >= 80 ? 'text-green-600 dark:text-green-400' : (pct >= 60 ? 'text-yellow-600 dark:text-yellow-400' : 'text-red-600 dark:text-red-400');
+                    if (perf.total === 0) colorClass = 'text-stone-400';
+                    return `<tr class="border-b border-stone-200 dark:border-stone-800 hover:bg-stone-50 dark:hover:bg-stone-800 transition-colors"><td class="px-4 py-3 text-sm font-semibold">${d.name}</td><td class="px-4 py-3 text-sm text-center"><input type="number" min="0" value="${perf.total}" onchange="app.updatePerformance('${d.id}', 'total', this.value)" class="w-20 bg-stone-100 dark:bg-stone-900 border border-stone-300 dark:border-stone-700 rounded p-1 text-center font-mono focus:ring-fiscal"></td><td class="px-4 py-3 text-sm text-center"><input type="number" min="0" value="${perf.correct}" onchange="app.updatePerformance('${d.id}', 'correct', this.value)" class="w-20 bg-stone-100 dark:bg-stone-900 border border-stone-300 dark:border-stone-700 rounded p-1 text-center font-mono focus:ring-fiscal"></td><td class="px-4 py-3 text-lg text-center font-bold ${colorClass}">${pct}%</td></tr>`;
+                }).join('');
+
+                container.innerHTML = `
+                    <div class="mb-8 flex flex-col md:flex-row justify-between md:items-end gap-4">
+                        <div><h2 class="text-3xl font-bold text-stone-800 dark:text-white mb-2">Desempenho & Evolução</h2><p class="text-stone-500 dark:text-stone-400">Métricas de acerto e linha de tendência.</p></div>
+                        <button onclick="app.savePerformanceHistory()" class="bg-fiscal hover:bg-fiscal-dark text-white font-semibold py-2 px-4 rounded-lg transition-colors"><i class="fas fa-camera mr-2"></i> Salvar Snapshot de Hoje</button>
+                    </div>
+                    <div class="grid grid-cols-1 lg:grid-cols-2 gap-8 mb-8"><div class="bg-white dark:bg-stone-900 rounded-xl shadow-sm border border-stone-200 dark:border-stone-800 overflow-hidden"><div class="overflow-x-auto max-h-[600px] custom-scroll"><table class="w-full text-left border-collapse min-w-[500px]"><thead><tr class="bg-stone-800 dark:bg-stone-950 text-white uppercase text-xs tracking-wider sticky top-0 z-10"><th class="px-4 py-3 font-medium">Disciplina</th><th class="px-4 py-3 font-medium text-center">Resolvidas</th><th class="px-4 py-3 font-medium text-center">Acertos</th><th class="px-4 py-3 font-medium text-center">% Acerto</th></tr></thead><tbody>${tableRows}</tbody></table></div></div><div class="bg-white dark:bg-stone-900 p-6 rounded-xl shadow-sm border border-stone-200 dark:border-stone-800 flex flex-col justify-center"><h3 class="text-lg font-bold text-stone-800 dark:text-white mb-4 text-center">Radar de Eficiência Atual</h3><div class="radar-container"><canvas id="radarChart"></canvas></div></div></div>
+                    <div class="bg-white dark:bg-stone-900 p-6 rounded-xl shadow-sm border border-stone-200 dark:border-stone-800"><h3 class="text-lg font-bold text-stone-800 dark:text-white mb-4">Evolução Histórica (Global)</h3><div class="trend-container"><canvas id="trendChart"></canvas></div><p class="text-xs text-stone-400 mt-4 italic text-center">Aperte em "Salvar Snapshot" periodicamente para alimentar o gráfico de evolução temporal.</p></div>
+                `;
+                this.initRadarChart(); this.initTrendChart();
+            },
+
+            updatePerformance(id, type, val) {
+                if(!this.performance[id]) this.performance[id] = { total: 0, correct: 0 };
+                this.performance[id][type] = parseInt(val) || 0;
+                if(this.performance[id].correct > this.performance[id].total) this.performance[id].correct = this.performance[id].total;
+                localStorage.setItem('sefazCePerformance', JSON.stringify(this.performance));
+                this.renderPerformance(document.getElementById('app-view')); 
+            },
+
+            savePerformanceHistory() {
+                let totalQ = 0; let totalC = 0;
+                Object.values(this.performance).forEach(p => { totalQ += p.total; totalC += p.correct; });
+                let globalPct = totalQ > 0 ? ((totalC / totalQ) * 100).toFixed(1) : 0;
+                this.perfHistory.push({ date: getLocalDateString(), pct: parseFloat(globalPct) });
+                localStorage.setItem('sefazCePerfHistory', JSON.stringify(this.perfHistory));
+                this.initTrendChart(); alert(`Snapshot salvo com sucesso! Média Global atual: ${globalPct}%`);
+            },
+
+            initRadarChart() {
+                const ctx = document.getElementById('radarChart').getContext('2d');
+                const labels = weightData.map(d => d.code); 
+                const data = weightData.map(d => { let perf = this.performance[d.id]; return (!perf || perf.total === 0) ? 0 : ((perf.correct / perf.total) * 100).toFixed(1); });
+                const textColor = this.darkMode ? '#e7e5e4' : '#57534e'; const gridColor = this.darkMode ? '#44403c' : '#e7e5e4';
+                new Chart(ctx, { type: 'radar', data: { labels: labels, datasets: [{ label: '% Acerto', data: data, backgroundColor: 'rgba(14, 165, 233, 0.2)', borderColor: 'rgba(14, 165, 233, 1)', pointBackgroundColor: 'rgba(14, 165, 233, 1)', borderWidth: 2 }] }, options: { responsive: true, maintainAspectRatio: false, scales: { r: { min: 0, max: 100, ticks: { stepSize: 20, backdropColor: 'transparent', color: textColor }, grid: { color: gridColor }, pointLabels: { color: textColor, font: { size: 11, weight: 'bold' } }, angleLines: { color: gridColor } } }, plugins: { legend: { display: false } } } });
+            },
+
+            initTrendChart() {
+                if(!document.getElementById('trendChart')) return;
+                const ctx = document.getElementById('trendChart').getContext('2d');
+                const labels = this.perfHistory.map(h => h.date.split('-').reverse().slice(0,2).join('/')); 
+                const data = this.perfHistory.map(h => h.pct);
+                const textColor = this.darkMode ? '#e7e5e4' : '#57534e'; const gridColor = this.darkMode ? '#44403c' : '#e7e5e4';
+                
+                let existingChart = Chart.getChart("trendChart"); if(existingChart) existingChart.destroy();
+
+                new Chart(ctx, { type: 'line', data: { labels: labels, datasets: [{ label: 'Média de Acertos %', data: data, borderColor: '#0ea5e9', backgroundColor: 'rgba(14, 165, 233, 0.1)', borderWidth: 3, fill: true, tension: 0.3 }] }, options: { responsive: true, maintainAspectRatio: false, scales: { y: { min: 0, max: 100, grid: { color: gridColor }, ticks: { color: textColor } }, x: { grid: { color: gridColor }, ticks: { color: textColor } } }, plugins: { legend: { display: false } } } });
+            },
+
+            updateDashboardStats() { const completed = Object.keys(this.progress).filter(k => k.includes('-full')).length; const dashCompleted = document.getElementById('dash-completed-count'); if(dashCompleted) dashCompleted.innerText = completed; },
+            initDashboardChart() { const ctx = document.getElementById('syllabusChart').getContext('2d'); new Chart(ctx, { type: 'doughnut', data: { labels: weightData.map(d => d.name), datasets: [{ data: weightData.map(d => d.ind), backgroundColor: weightData.map(d => chartColors[d.id]), borderWidth: 1, borderColor: this.darkMode ? '#1c1917' : '#ffffff' }] }, options: { responsive: true, maintainAspectRatio: false, plugins: { legend: { display: false } } } }); },
+
+            toggleDynamicCycle() { this.useDynamicCycle = !this.useDynamicCycle; localStorage.setItem('sefazCeDynamicCycle', this.useDynamicCycle); this.calculateCycle(); },
+
+            renderStudyCycle(container) {
+                container.innerHTML = `
+                    <div class="mb-8"><h2 class="text-3xl font-bold text-stone-800 dark:text-white mb-2">Ciclo de Estudos Inteligente</h2><p class="text-stone-500 dark:text-stone-400">Ajuste os pesos automaticamente com base na sua performance.</p></div>
+                    <div class="bg-white dark:bg-stone-900 p-6 rounded-xl shadow-sm border border-stone-200 dark:border-stone-800 mb-8 flex flex-col md:flex-row items-center gap-6">
+                        <div class="w-full md:w-1/3"><label class="block text-sm font-semibold text-stone-700 dark:text-stone-300 mb-2">Carga Horária Semanal (H)</label><input type="number" id="hours-input" value="${this.savedHours}" min="1" max="168" class="bg-stone-50 dark:bg-stone-800 border border-stone-300 dark:border-stone-700 text-stone-900 dark:text-white text-sm rounded-lg block w-full p-2.5"></div>
+                        <div class="w-full md:w-1/3 flex items-center justify-center md:justify-start">
+                            <label class="flex items-center cursor-pointer relative"><input type="checkbox" id="dynamic-cycle-toggle" class="sr-only toggle-checkbox" ${this.useDynamicCycle ? 'checked' : ''} onchange="app.toggleDynamicCycle()"><div class="toggle-label block bg-stone-300 dark:bg-stone-700 w-10 h-6 rounded-full transition-colors"></div><div class="dot absolute left-1 top-1 bg-white w-4 h-4 rounded-full transition transform ${this.useDynamicCycle ? 'translate-x-4' : ''}"></div><div class="ml-3 text-sm font-bold text-stone-700 dark:text-stone-300">Modo Dinâmico Ativo</div></label>
+                        </div>
+                        <button onclick="app.calculateCycle()" class="w-full md:w-1/3 bg-fiscal hover:bg-fiscal-dark text-white font-semibold py-2.5 px-6 rounded-lg transition-colors">Atualizar Horas</button>
+                    </div>
+                    <div id="cycle-results"></div>
+                `;
+                this.calculateCycle(); 
+            },
+
+            calculateCycle() {
+                let hours = parseInt(document.getElementById('hours-input') ? document.getElementById('hours-input').value : this.savedHours); if (isNaN(hours) || hours <= 0) hours = 30;
+                this.savedHours = hours; localStorage.setItem('sefazCeHours', hours);
+                const totalMinutes = hours * 60; const resultsContainer = document.getElementById('cycle-results');
+                
+                let totalWeight = 0;
+                let adjustedWeights = weightData.map(d => {
+                    let w = d.ind;
+                    if(this.useDynamicCycle) {
+                        let perf = this.performance[d.id];
+                        let acerto = (perf && perf.total > 0) ? (perf.correct / perf.total) : 0.5; 
+                        let needFactor = Math.max(0.2, 1 - acerto); 
+                        w = d.ind * needFactor;
+                    }
+                    totalWeight += w; return { ...d, adjustedWeight: w };
+                });
+
+                let cycleHTML = `<div class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">`;
+                adjustedWeights.forEach(d => {
+                    let finalPercent = (d.adjustedWeight / totalWeight);
+                    const allocatedMinutes = totalMinutes * finalPercent; 
+                    const h = Math.floor(allocatedMinutes / 60); const m = Math.round(allocatedMinutes % 60);
+                    let timeString = ''; if (h > 0) timeString += `<span class="text-2xl font-bold text-stone-800 dark:text-white">${h}</span><span class="text-sm text-stone-500 dark:text-stone-400 mr-1">h</span> `;
+                    timeString += `<span class="text-2xl font-bold text-stone-800 dark:text-white">${m}</span><span class="text-sm text-stone-500 dark:text-stone-400">m</span>`;
+                    cycleHTML += `<div class="bg-white dark:bg-stone-900 p-5 rounded-xl shadow-sm border border-stone-200 dark:border-stone-800 flex flex-col justify-between hover:border-fiscal transition-colors cursor-pointer group" onclick="app.switchTab('${d.id}')"><div class="flex justify-between items-start mb-2"><h4 class="font-bold text-stone-700 dark:text-stone-200 text-sm group-hover:text-fiscal transition-colors">${d.name}</h4><span class="bg-stone-100 dark:bg-stone-800 text-stone-600 dark:text-stone-300 text-[10px] font-bold px-2 py-1 rounded uppercase tracking-wider">${(finalPercent*100).toFixed(1).replace('.', ',')}%</span></div><div class="mt-4 pt-4 border-t border-stone-100 dark:border-stone-800 flex items-baseline justify-between"><div>${timeString}</div><i class="fas fa-arrow-right text-stone-300 dark:text-stone-600 group-hover:text-fiscal opacity-0 group-hover:opacity-100 transition-all"></i></div></div>`;
+                });
+                cycleHTML += `</div>`; if(resultsContainer) resultsContainer.innerHTML = cycleHTML;
+            },
+
+            autoCheckControle(discId = 'none') {
+                for(let i=1; i<=this.savedHours; i++) {
+                    let rowId = 'r'+i;
+                    if(!this.controleCiclo[rowId] || !this.controleCiclo[rowId].checked) {
+                        this.updateControleCheck(rowId, true);
+                        if (discId !== 'none') {
+                            this.updateControleDisc(rowId, discId);
+                        }
+                        if(this.activeTab === 'controle_ciclo') this.renderControleCiclo(document.getElementById('app-view'));
+                        break;
+                    }
+                }
+            },
+
+            renderControleCiclo(container) {
+                const optionsHTML = `<option value="none">Selecione a Disciplina...</option>` + weightData.map(d => `<option value="${d.id}">${d.name}</option>`).join('');
+                let rowsHTML = '';
+                for (let i = 1; i <= this.savedHours; i++) {
+                    const rowId = `r${i}`; const rowData = this.controleCiclo[rowId] || { checked: false, disc: 'none', time: '', obs: '' };
+                    const isDoneCls = rowData.checked ? 'row-done' : '';
+                    rowsHTML += `<tr id="tr-${rowId}" class="border-b border-stone-200 dark:border-stone-800 hover:bg-stone-50 dark:hover:bg-stone-800 transition-colors ${isDoneCls}"><td class="font-bold text-stone-600 dark:text-stone-400 w-12 border-r border-stone-200 dark:border-stone-800 bg-stone-100 dark:bg-stone-900 whitespace-nowrap">${i}ª h</td><td class="w-12"><input type="checkbox" class="w-5 h-5 text-fiscal bg-white dark:bg-stone-800 rounded border-stone-300 dark:border-stone-600 cursor-pointer" ${rowData.checked ? 'checked' : ''} onchange="app.updateControleCheck('${rowId}', this.checked)"></td><td class="w-48"><select id="sel-${rowId}" class="w-full text-xs rounded border border-stone-200 dark:border-stone-700 px-2 py-1.5 cursor-pointer colored-select shadow-sm text-stone-900" style="background-color: ${chartColors[rowData.disc]}" onchange="app.updateControleDisc('${rowId}', this.value)">${optionsHTML.replace(`value="${rowData.disc}"`, `value="${rowData.disc}" selected`)}</select></td><td class="w-32 text-[11px] font-mono text-stone-500 dark:text-stone-400 whitespace-nowrap" id="time-${rowId}">${rowData.time || '--/-- --:--'}</td><td><input type="text" value="${rowData.obs}" placeholder="Observações..." onchange="app.updateControleObs('${rowId}', this.value)" class="bg-transparent border-none focus:ring-0 w-full text-xs text-stone-700 dark:text-stone-300 placeholder-stone-400 dark:placeholder-stone-600 min-w-[150px]"></td></tr>`;
+                }
+                
+                // Opções para o Pomodoro Mapeado
+                const pomodoroOptionsHTML = `<option value="none">Disciplina Foco (Opcional)</option>` + weightData.map(d => `<option value="${d.id}">${d.name}</option>`).join('');
+
+                container.innerHTML = `
+                    <div class="mb-6 flex flex-col md:flex-row md:justify-between md:items-end gap-4"><div><h2 class="text-3xl font-bold text-stone-800 dark:text-white mb-2">Controle de Ciclo Diário</h2></div><button onclick="app.clearControle()" class="text-xs bg-stone-200 dark:bg-stone-800 hover:bg-stone-300 dark:hover:bg-stone-700 text-stone-700 dark:text-stone-300 px-3 py-1.5 rounded transition-colors shrink-0"><i class="fas fa-broom mr-1"></i> Limpar Checks</button></div>
+                    
+                    <div class="bg-white dark:bg-stone-900 p-6 rounded-xl shadow-sm border border-stone-200 dark:border-stone-800 flex flex-col sm:flex-row items-center justify-between mb-6">
+                        <div class="flex items-center mb-4 sm:mb-0 w-full sm:w-auto">
+                            <div class="w-12 h-12 rounded-full bg-red-100 dark:bg-red-900/40 text-red-500 dark:text-red-400 flex items-center justify-center text-xl mr-4 shrink-0"><i class="fas fa-stopwatch"></i></div>
+                            <div class="w-full">
+                                <div class="flex flex-col sm:flex-row sm:items-center gap-2">
+                                    <h3 class="font-bold text-stone-800 dark:text-white">Foco Ativo</h3>
+                                    <select id="pomodoro-disc-select" class="text-xs rounded border border-stone-200 dark:border-stone-700 px-2 py-1 bg-stone-50 dark:bg-stone-800 text-stone-700 dark:text-stone-300 w-full sm:w-auto focus:ring-fiscal">
+                                        ${pomodoroOptionsHTML}
+                                    </select>
+                                </div>
+                                <div class="mt-2 flex gap-3 text-xs">
+                                    <button onclick="app.pomodoro.setMode('study')" class="${this.pomodoro.mode === 'study' ? 'text-fiscal font-bold underline' : 'text-stone-500 hover:text-fiscal'}">Estudo (50m)</button>
+                                    <button onclick="app.pomodoro.setMode('break')" class="${this.pomodoro.mode === 'break' ? 'text-fiscal font-bold underline' : 'text-stone-500 hover:text-fiscal'}">Pausa (10m)</button>
+                                </div>
+                            </div>
+                        </div>
+                        <div class="flex items-center gap-4 w-full sm:w-auto justify-end">
+                            <div id="pomodoro-display" class="text-4xl font-mono font-bold text-stone-800 dark:text-white">${this.pomodoro.formatTime()}</div>
+                            <div class="flex flex-col gap-2">
+                                <button id="pomodoro-toggle-btn" onclick="app.pomodoro.toggle()" class="w-28 bg-fiscal hover:bg-fiscal-dark text-white text-xs font-bold py-2 rounded shadow transition-colors">${this.pomodoro.isRunning ? '<i class="fas fa-pause"></i> Pausar' : '<i class="fas fa-play"></i> Iniciar'}</button>
+                                <button onclick="app.pomodoro.reset()" class="w-28 bg-stone-200 dark:bg-stone-800 hover:bg-stone-300 dark:hover:bg-stone-700 text-stone-700 dark:text-stone-300 text-xs font-bold py-1.5 rounded transition-colors"><i class="fas fa-redo"></i> Resetar</button>
+                            </div>
+                        </div>
+                    </div>
+
+                    <div class="flex flex-col xl:flex-row gap-6">
+                        <div class="flex-1 bg-white dark:bg-stone-900 border border-stone-200 dark:border-stone-800 rounded-xl shadow-sm overflow-hidden flex flex-col">
+                            <div class="overflow-x-auto flex-1 custom-scroll">
+                                <table class="w-full min-w-full text-left border-collapse control-table">
+                                    <thead><tr class="bg-stone-800 dark:bg-stone-950 text-white uppercase text-[10px] tracking-wider sticky top-0 z-10"><th class="w-12"><i class="fas fa-clock"></i></th><th class="w-12"><i class="fas fa-check"></i></th><th class="w-48"><i class="fas fa-book-open"></i> Disciplina</th><th class="w-32"><i class="fas fa-calendar-alt"></i> Data/Hora</th><th>Observação</th></tr></thead>
+                                    <tbody class="divide-y divide-stone-100 dark:divide-stone-800">${rowsHTML}</tbody>
+                                </table>
+                            </div>
+                        </div>
+                        <div class="w-full xl:w-[400px] shrink-0">
+                            <div class="bg-stone-100 dark:bg-stone-900 border border-stone-200 dark:border-stone-800 rounded-xl shadow-sm p-4 sticky top-4 max-h-[80vh] overflow-y-auto custom-scroll">
+                                <h3 class="font-bold text-stone-800 dark:text-white mb-4 flex items-center border-b border-stone-200 dark:border-stone-800 pb-2"><i class="fas fa-folder-open text-fiscal mr-2"></i> Controle de Material</h3>
+                                <div id="materials-container">${this.renderAllMaterials()}</div>
+                            </div>
+                        </div>
+                    </div>
+                `;
+                
+                // Define valor dropdown Pomodoro
+                setTimeout(() => {
+                    const sel = document.getElementById('pomodoro-disc-select');
+                    if (sel) sel.value = this.pomodoro.activeDisc;
+                }, 50);
+            },
+
+            renderAllMaterials() {
+                return weightData.map(w => w.id).map(id => {
+                    const d = syllabusData[id]; const items = this.materiais[id] || []; const headerBg = chartColors[id]; 
+                    let itemsHTML = items.map(mat => `<div class="flex items-center border-b border-stone-100 dark:border-stone-800 px-2 py-1.5 bg-white dark:bg-stone-900 group hover:bg-stone-50 dark:hover:bg-stone-800"><input type="checkbox" class="w-4 h-4 text-fiscal bg-white dark:bg-stone-800 rounded border-stone-300 dark:border-stone-600 mr-2 cursor-pointer" ${mat.checked ? 'checked' : ''} onchange="app.updateMaterialCheck('${id}', '${mat.id}', this.checked)"><input type="text" class="flex-1 text-xs border-none bg-transparent text-stone-700 dark:text-stone-300 py-1 ${mat.checked ? 'mat-done' : ''}" placeholder="Ex: PDF Aula 01" value="${mat.text}" onchange="app.updateMaterialText('${id}', '${mat.id}', this.value)"><button onclick="app.removeMaterial('${id}', '${mat.id}')" class="text-stone-300 dark:text-stone-600 hover:text-red-500 ml-2 opacity-0 group-hover:opacity-100 transition-opacity"><i class="fas fa-times"></i></button></div>`).join('');
+                    if (itemsHTML === '') itemsHTML = `<div class="text-[11px] text-stone-400 dark:text-stone-500 italic px-3 py-2 bg-white dark:bg-stone-900 border-b border-stone-100 dark:border-stone-800">Nenhum material adicionado. Clique no "+" acima.</div>`;
+                    return `<div class="border border-stone-200 dark:border-stone-800 rounded-lg overflow-hidden mb-3 shadow-sm"><div class="px-3 py-2 text-xs font-bold text-stone-900 flex justify-between items-center" style="background-color: ${headerBg}; border-bottom: 1px solid rgba(0,0,0,0.05);"><span>${d.title}</span><button onclick="app.addMaterial('${id}')" class="bg-white/50 hover:bg-white text-stone-800 px-2 py-0.5 rounded shadow-sm transition-colors"><i class="fas fa-plus"></i></button></div><div class="flex flex-col bg-white dark:bg-stone-900">${itemsHTML}</div></div>`;
+                }).join('');
+            },
+
+            updateControleCheck(rowId, isChecked) {
+                if(!this.controleCiclo[rowId]) this.controleCiclo[rowId] = {};
+                this.controleCiclo[rowId].checked = isChecked;
+                const timeCell = document.getElementById(`time-${rowId}`); const tr = document.getElementById(`tr-${rowId}`);
+                if (isChecked) {
+                    const dateObj = new Date(); const now = dateObj.toLocaleDateString('pt-BR', { day: '2-digit', month: '2-digit' }) + ' ' + dateObj.toLocaleTimeString('pt-BR', {hour: '2-digit', minute:'2-digit'});
+                    this.controleCiclo[rowId].time = now; if(timeCell) timeCell.innerText = now; if(tr) tr.classList.add('row-done');
+                    const todayStr = getLocalDateString(); this.studyActivity[todayStr] = true; localStorage.setItem('sefazCeStudyActivity', JSON.stringify(this.studyActivity)); this.updateStreakUI();
+                } else { this.controleCiclo[rowId].time = ''; if(timeCell) timeCell.innerText = '--/-- --:--'; if(tr) tr.classList.remove('row-done'); }
+                localStorage.setItem('sefazCeControleCiclo', JSON.stringify(this.controleCiclo));
+            },
+
+            updateControleDisc(rowId, val) { if(!this.controleCiclo[rowId]) this.controleCiclo[rowId] = {}; this.controleCiclo[rowId].disc = val; document.getElementById(`sel-${rowId}`).style.backgroundColor = chartColors[val]; localStorage.setItem('sefazCeControleCiclo', JSON.stringify(this.controleCiclo)); },
+            updateControleObs(rowId, val) { if(!this.controleCiclo[rowId]) this.controleCiclo[rowId] = {}; this.controleCiclo[rowId].obs = val; localStorage.setItem('sefazCeControleCiclo', JSON.stringify(this.controleCiclo)); },
+            addMaterial(discId) { if (!Array.isArray(this.materiais[discId])) this.materiais[discId] = []; this.materiais[discId].push({ id: Date.now().toString(), text: '', checked: false }); localStorage.setItem('sefazCeMateriais', JSON.stringify(this.materiais)); document.getElementById('materials-container').innerHTML = this.renderAllMaterials(); },
+            removeMaterial(discId, matId) { this.materiais[discId] = this.materiais[discId].filter(m => m.id !== matId); localStorage.setItem('sefazCeMateriais', JSON.stringify(this.materiais)); document.getElementById('materials-container').innerHTML = this.renderAllMaterials(); },
+            updateMaterialCheck(discId, matId, isChecked) { const item = this.materiais[discId].find(m => m.id === matId); if(item) { item.checked = isChecked; localStorage.setItem('sefazCeMateriais', JSON.stringify(this.materiais)); document.getElementById('materials-container').innerHTML = this.renderAllMaterials(); } },
+            updateMaterialText(discId, matId, text) { const item = this.materiais[discId].find(m => m.id === matId); if(item) { item.text = text; localStorage.setItem('sefazCeMateriais', JSON.stringify(this.materiais)); document.getElementById('materials-container').innerHTML = this.renderAllMaterials(); } },
+            clearControle() { if(confirm("Deseja desmarcar todas as horas da tabela?")) { Object.keys(this.controleCiclo).forEach(k => { this.controleCiclo[k].checked = false; this.controleCiclo[k].time = ''; }); localStorage.setItem('sefazCeControleCiclo', JSON.stringify(this.controleCiclo)); this.renderControleCiclo(document.getElementById('app-view')); } },
+
+            generatePrompt(discId, index, isDetailed) {
+                const data = syllabusData[discId]; const topic = isDetailed ? data.full[index] : data.summary[index];
+                const cleanTopic = topic.replace(/^[0-9.]+\s*/, '').replace(/;$/, '').trim();
+                const prompt = `Atue como um examinador sênior da banca FCC (Fundação Carlos Chagas). Elabore 10 questões inéditas de múltipla escolha (A a E) de alto nível sobre o assunto: "${cleanTopic}", da disciplina de ${data.title}. Foco no cargo de Auditor Fiscal (SEFAZ-CE). Forneça o gabarito comentado ao final.`;
+                if (navigator.clipboard && window.isSecureContext) { navigator.clipboard.writeText(prompt).then(() => { alert("✨ PROMPT DE QUESTÕES COPIADO!\nCole no ChatGPT ou Gemini."); }).catch(err => { prompt("Copie o texto:", prompt); }); } else { prompt("Copie o texto:", prompt); }
+            },
+
+            generateExplanationPrompt(discId, index, isDetailed) {
+                const data = syllabusData[discId]; const topic = isDetailed ? data.full[index] : data.summary[index];
+                const cleanTopic = topic.replace(/^[0-9.]+\s*/, '').replace(/;$/, '').trim();
+                const prompt = `Atue como professor especialista em concursos fiscais. Explique de forma didática o assunto: "${cleanTopic}", da disciplina de ${data.title}. Foco FCC - Auditor Fiscal SEFAZ-CE. Destaque conceitos essenciais, teoria e exemplos práticos.`;
+                if (navigator.clipboard && window.isSecureContext) { navigator.clipboard.writeText(prompt).then(() => { alert("💡 PROMPT DE AULA COPIADO!\nCole no seu Assistente."); }).catch(err => { prompt("Copie o texto:", prompt); }); } else { prompt("Copie o texto:", prompt); }
+            },
+
+            updateTopicPerf(itemId, type, val) {
+                if(!this.topicPerformance[itemId]) this.topicPerformance[itemId] = { correct: '', total: '' };
+                this.topicPerformance[itemId][type] = val;
+                localStorage.setItem('sefazCeTopicPerf', JSON.stringify(this.topicPerformance));
+            },
+
+            renderDiscipline(container, data) {
+                const header = document.createElement('div'); header.className = "bg-white dark:bg-stone-900 p-6 rounded-xl shadow-sm border border-stone-200 dark:border-stone-800 mb-6 flex flex-col md:flex-row justify-between items-start md:items-center gap-4";
+                header.innerHTML = `<div class="flex items-center space-x-4"><div class="w-12 h-12 rounded-lg flex items-center justify-center text-2xl text-stone-800 border border-stone-200 shadow-sm" style="background-color: ${chartColors[data.id]}"><i class="fas ${data.icon}"></i></div><div><h2 class="text-2xl font-bold text-stone-800 dark:text-white">${data.code ? data.code + ': ' : ''}${data.title}</h2><p class="text-stone-500 dark:text-stone-400 text-sm">Organização de conteúdos do edital.</p></div></div><button id="toggle-detail-btn" class="bg-stone-800 dark:bg-stone-700 text-white hover:bg-stone-700 dark:hover:bg-stone-600 px-4 py-2 rounded-lg text-sm font-semibold transition-colors flex items-center shadow-sm"><i class="fas ${this.isDetailedView ? 'fa-compress-alt' : 'fa-list-ul'} mr-2"></i>${this.isDetailedView ? 'Ver Resumo' : 'Detalhar Conteúdo Completo'}</button>`;
+                container.appendChild(header);
+                header.querySelector('#toggle-detail-btn').addEventListener('click', () => { this.isDetailedView = !this.isDetailedView; this.renderView(this.activeTab); });
+
+                const contentList = this.isDetailedView ? data.full : data.summary; const prefix = this.isDetailedView ? `${data.id}-full` : `${data.id}-sum`;
+                const listContainer = document.createElement('div'); listContainer.className = "bg-white dark:bg-stone-900 rounded-xl shadow-sm border border-stone-200 dark:border-stone-800 overflow-hidden";
+                let listHTML = `<div class="p-4 bg-stone-50 dark:bg-stone-950 border-b border-stone-200 dark:border-stone-800 text-xs text-stone-500 font-bold uppercase tracking-wider flex justify-between"><span>${this.isDetailedView ? 'Visão Detalhada' : 'Visão Resumida'}</span> <span class="pr-24">Acertos / Total</span></div><div class="divide-y divide-stone-100 dark:divide-stone-800 flex flex-col">`;
+                
+                contentList.forEach((topic, i) => {
+                    if (this.isDetailedView && topic.startsWith('---')) { listHTML += `<div class="px-5 py-3 bg-stone-100 dark:bg-stone-800 font-bold text-stone-800 dark:text-stone-200 text-sm border-t border-b border-stone-200 dark:border-stone-800 shadow-inner mt-4 first:mt-0">${topic.replace(/---/g, '').trim()}</div>`; return; }
+                    const itemId = `${prefix}-${i}`; const isChecked = this.progress[itemId];
+                    const perf = this.topicPerformance[itemId] || { correct: '', total: '' };
+
+                    listHTML += `
+                        <div class="flex items-start px-5 py-3 hover:bg-stone-50 dark:hover:bg-stone-800 transition-colors group flex-col sm:flex-row gap-3">
+                            <label class="flex items-start cursor-pointer flex-1">
+                                <div class="flex items-center h-5 mt-0.5">
+                                    <input type="checkbox" id="${itemId}" class="w-5 h-5 text-fiscal bg-white dark:bg-stone-900 border-stone-300 dark:border-stone-600 rounded focus:ring-fiscal custom-checkbox shadow-sm" onchange="app.toggleProgress('${itemId}')" ${isChecked ? 'checked' : ''}>
+                                </div>
+                                <div class="ml-4 text-sm text-stone-700 dark:text-stone-300 select-none leading-relaxed group-hover:text-stone-900 dark:group-hover:text-white">${topic}</div>
+                            </label>
+                            
+                            <div class="flex items-center gap-4 sm:ml-auto w-full sm:w-auto justify-end border-t sm:border-none border-stone-100 dark:border-stone-800 pt-3 sm:pt-0">
+                                <div class="flex items-center bg-stone-100 dark:bg-stone-800 rounded px-2 py-1 shadow-inner text-xs border border-stone-200 dark:border-stone-700">
+                                    <input type="number" min="0" placeholder="0" value="${perf.correct}" onchange="app.updateTopicPerf('${itemId}', 'correct', this.value)" class="topic-perf-input bg-transparent border-none focus:ring-0 text-stone-700 dark:text-stone-300 font-mono" title="Acertos">
+                                    <span class="text-stone-400 mx-1">/</span>
+                                    <input type="number" min="0" placeholder="0" value="${perf.total}" onchange="app.updateTopicPerf('${itemId}', 'total', this.value)" class="topic-perf-input bg-transparent border-none focus:ring-0 text-stone-700 dark:text-stone-300 font-mono" title="Total Realizadas">
+                                </div>
+                                
+                                <div class="flex items-center gap-2 shrink-0">
+                                    <button onclick="app.generateExplanationPrompt('${data.id}', ${i}, ${this.isDetailedView})" class="flex items-center justify-center w-8 h-8 rounded-full bg-stone-100 dark:bg-stone-800 text-stone-400 hover:bg-yellow-500 hover:text-white transition-all shadow-sm" title="Gerar aula com IA"><i class="fas fa-lightbulb text-sm"></i></button>
+                                    <button onclick="app.generatePrompt('${data.id}', ${i}, ${this.isDetailedView})" class="flex items-center justify-center w-8 h-8 rounded-full bg-stone-100 dark:bg-stone-800 text-stone-400 hover:bg-fiscal hover:text-white transition-all shadow-sm" title="Gerar 10 questões inéditas"><i class="fas fa-magic text-sm"></i></button>
+                                </div>
+                            </div>
+                        </div>`;
+                });
+                listHTML += `</div>`; listContainer.innerHTML = listHTML; container.appendChild(listContainer);
+            },
+
+            toggleProgress(id) {
+                const checkbox = document.getElementById(id);
+                if(checkbox.checked) { 
+                    this.progress[id] = true; 
+                    this.srsData[id] = { nextReview: getLocalDateString(1), interval: 1, ease: 2.5 };
+                } 
+                else { delete this.progress[id]; delete this.srsData[id]; }
+                localStorage.setItem('sefazCeProgress', JSON.stringify(this.progress)); 
+                localStorage.setItem('sefazCeSrsData', JSON.stringify(this.srsData));
+                this.updateGlobalProgress(); this.updateDashboardStats();
+            },
+
+            updateGlobalProgress() {
+                let total = 0; Object.values(syllabusData).forEach(d => { if(d.isSpecial || !d.full) return; total += d.full.filter(t => !t.startsWith('---')).length; });
+                const completed = Object.keys(this.progress).filter(k => k.includes('-full')).length;
+                const percent = total === 0 ? 0 : Math.round((completed / total) * 100);
+                const bar = document.getElementById('global-progress-bar'); const text = document.getElementById('global-progress-text');
+                if(bar) bar.style.width = `${percent}%`; if(text) text.innerText = `${percent}%`;
+                if (percent > 70) bar.classList.replace('bg-fiscal-accent', 'bg-green-500');
+            },
+
+            resetProgress() {
+                if(confirm("ATENÇÃO: Apagará TODO seu progresso na SEFAZ-CE. Continuar?")) {
+                    this.progress = {}; this.srsData = {}; this.performance = {}; this.topicPerformance = {}; this.perfHistory = []; this.controleCiclo = {}; this.materiais = {}; this.studyActivity = {};
+                    localStorage.removeItem('sefazCeProgress'); localStorage.removeItem('sefazCeSrsData'); localStorage.removeItem('sefazCePerformance'); localStorage.removeItem('sefazCeTopicPerf'); localStorage.removeItem('sefazCePerfHistory'); localStorage.removeItem('sefazCeControleCiclo'); localStorage.removeItem('sefazCeMateriais'); localStorage.removeItem('sefazCeStudyActivity');
+                    this.updateGlobalProgress(); this.init(); 
+                }
+            }
+        };
+
+        document.addEventListener('DOMContentLoaded', () => { app.init(); });
+    </script>
+</body>
+</html>

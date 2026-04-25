@@ -1,0 +1,10 @@
+# Dependências do Node
+node_modules/
+
+# Banco de dados local (para não sobrescrever seus estudos em outras máquinas)
+*.sqlite
+sefazce_database.sqlite
+
+# Arquivos de log e sistema operacional
+npm-debug.log
+.DS_Store
